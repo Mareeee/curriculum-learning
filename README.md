@@ -50,6 +50,17 @@ Proveriti da li se KST može koristiti za pravljenje kurikuluma za neuronske mre
 - Ranijih 1900 zadataka je 19 tipova × 100. Tatsuoka stavke nisu dodatni zadaci, nego primeri unutar tipova.
 - **Format odgovora:** `3/2`, skraćen razlomak. Ceo broj je bez imenioca (`2`), a mešoviti brojevi se pojavljuju samo u zadacima, ne u odgovorima.
 
+### ```02.12.2026.``` probni trening MLP-a
+- **Šta sam uradio:** napravio sam paket `training/` i notebook `03_mlp_pilot.ipynb`. MLP (2 sloja po 256) čita izraz kao tekst, a odgovor daje znak po znak. Trening na GPU-u (GTX 1660 Ti) traje oko 2 ms po koraku, pa bi 500 mreža trajalo oko 2 sata.
+- **Rezultat:** mreža tačno rešava 92% zadataka koje je videla, a samo 27,5% zadataka koje nije videla. Znači da pamti, a ne uči pravilo. Cele brojeve donekle uči (sabiranje bez prenosa 88%), razlomke slabo (npr. mešoviti brojevi sa različitim imeniocima 3%).
+- **Matrica mreža × Tatsuoka stavke:** 40 mreža zaustavljenih u nasumičnom koraku. Samo 12 od 20 stavki ima i rešenih i nerešenih, ostalih 8 niko ne reši. Stavku 2 reši samo 1 mreža. Stavke 4, 8 i 11 rešava najviše mreža, a njihovi odgovori su `0`, `0` i `1`, pa pretpostavljam da je to prečica, a ne prava veština (nisam proverio).
+- **IITA graf mreža:** samo 8 parova na 12 stavki, graf ima dva nivoa. Poklapanje sa ljudskim IITA grafom je skoro nikakvo (Jaccard 0,04, 3 zajednička para), isto i sa Q-grafom (0,04, 2 zajednička para). Ovaj graf ne tumačim kao rezultat, nego kao dokaz da ceo lanac radi.
+- **Zaključak:** ovo nije dovoljno za konačno rešenje i ne treba da se preda kao rezultat. Za sada je to probni trening koji pokazuje da MLP u ovom obliku nije dobar "učenik" za razlomke, jer pamti umesto da uči. Sledeći put planiram da uložim više vremena: regularizacija (dropout, weight decay), pa transformer, i proveru da li stavke sa odgovorom `0` i `1` kvare matricu.
+
+![Tačnost po tipu zadatka (levo) i broj rešenih Tatsuoka stavki (desno), jedna mreža](mlp_accuracy_per_type.png)
+
+![IITA graf mreža (40 mreža, 12 stavki)](iita_graph_networks.png)
+
 ### Početni plan i trenutna odluka
 
 | | Početni plan | Sada |
@@ -65,11 +76,12 @@ Proveriti da li se KST može koristiti za pravljenje kurikuluma za neuronske mre
 - Mali prostor zadataka daje mnogo duplikata (npr. množenje jednocifrenih: 55 od 100). Rešeno 25.11.: duplikati i 20 Tatsuoka stavki su izbačeni.
 - Veština 3 ("skraćivanje pre oduzimanja") je u Q-matrici u stavkama 4, 19 i 20, što se slaže sa tabelom iz arXiv 1303.0426, a ne sa tvrdnjom u radu da je samo u stavci 4. Stavka 11 ima nepravi razlomak, ali nema veštinu 3.
 - Format odgovora odlučen 25.11.: `3/2`, skraćen.
+- MLP pamti trening zadatke (92%) i slabo rešava nove (27,5%). Otvoreno: da li regularizacija pomaže, ili treba preći na transformer.
 
 ## Koraci
 1. Pretraga literature i skupova podataka - urađeno
 2. Definisanje tipova zadataka i ručnog ljudskog grafa - u toku (tipovi i graf gotovi, mapiranje na veštine delimično)
-3. Probni trening (naučivost tipova, prag "rešeno", vreme jednog treninga)
+3. Probni trening (naučivost tipova, prag "rešeno", vreme jednog treninga) - urađeno 02.12., nedovoljno za konačno rešenje (mreža pamti), vidi dnevnik
 4. Trening N mreža i pravljenje matrica
 5. IITA (R paket DAKS): smer ivica, gustina grafa, poređenje sa ljudskim
 6. Kurikulumi i kontrole
@@ -82,14 +94,15 @@ download_human_data.py     ponovno preuzimanje ljudskih podataka iz R-a (traži 
 project_paths.py           putanje do svih fajlova sa podacima
 tasks/                     generator zadataka (celi brojevi, razlomci, Tatsuoka stavke)
 kst/                       Q-matrica, IITA, simulacija, crtanje grafova
-notebooks/                 01_q_graph.ipynb, 02_iita.ipynb
+training/                  kodiranje teksta, MLP, trening, IITA nad mrežama
+notebooks/                 01_q_graph.ipynb, 02_iita.ipynb, 03_mlp_pilot.ipynb
 data/generated/tasks.csv   generisani zadaci
 data/tatsuoka/             items.csv, answers.csv, q_matrix.csv
 ```
 Dnevnik ispod pominje stara imena fajlova (`generator.py`, `zadaci.csv`, `tatsuoka_zadaci.csv`, `tatsuoka_odgovori.csv`, `tatsuoka_Q.csv`). Nova imena su u strukturi iznad.
 
 ## Pokretanje
-`python main.py` generiše `data/generated/tasks.csv` i `data/tatsuoka/items.csv`. Ljudski podaci (`answers.csv`, `q_matrix.csv`) su već u projektu. Za ponovno preuzimanje treba R: `python download_human_data.py`. Notebook-ovi se pokreću iz `notebooks/` (`jupyter lab`).
+`python main.py` generiše `data/generated/tasks.csv` i `data/tatsuoka/items.csv`. Ljudski podaci (`answers.csv`, `q_matrix.csv`) su već u projektu. Za ponovno preuzimanje treba R: `python download_human_data.py`. Notebook-ovi se pokreću iz `notebooks/` (`jupyter lab`). Za `03_mlp_pilot.ipynb` treba PyTorch. Za GPU: `pip install torch --index-url https://download.pytorch.org/whl/cu124`, pa `pip install -r requirements.txt`.
 
 ## Rizici
 - Tip koji niko ne reši (ili svi reše) ne nosi informaciju za IITA.
