@@ -53,27 +53,47 @@ def graph_from_pairs(pairs, items):
     return groups, cover_pairs
 
 
+def order_levels(members_by_level, cover_pairs):
+    x_of = {}
+    ordered = {}
+    for level in sorted(members_by_level):
+        members = members_by_level[level]
+        if level == 0:
+            members = sorted(members)
+        else:
+            def average_x(group):
+                below = [x_of[first] for first, second in cover_pairs if second == group and first in x_of]
+                return sum(below) / len(below) if below else 0
+            members = sorted(members, key=average_x)
+        for index, group in enumerate(members):
+            x_of[group] = index - (len(members) - 1) / 2
+        ordered[level] = members
+    return ordered, x_of
+
+
 def draw_graph(groups, cover_pairs, title):
     levels = compute_levels(groups, cover_pairs)
     members_by_level = {}
     for group in groups:
         members_by_level.setdefault(levels[group], []).append(group)
 
-    positions = {}
-    for level, members in members_by_level.items():
-        for index, group in enumerate(sorted(members)):
-            positions[group] = (index - (len(members) - 1) / 2, -level)
+    ordered, x_of = order_levels(members_by_level, cover_pairs)
+    positions = {group: (x_of[group], levels[group]) for group in groups}
 
     widest = max(len(members) for members in members_by_level.values())
-    fig, ax = plt.subplots(figsize=(max(6, widest * 2.2), max(4, len(members_by_level) * 1.1)))
+    n_levels = len(members_by_level)
+    fig, ax = plt.subplots(figsize=(max(6, widest * 1.6), max(4, n_levels * 1.3)))
     for first, second in cover_pairs:
-        ax.annotate("", xy=positions[second], xytext=positions[first],
-                    arrowprops=dict(arrowstyle="->", color="gray", shrinkA=14, shrinkB=14))
+        skipped_levels = levels[second] - levels[first] - 1
+        bend = 0.25 if positions[second][0] >= positions[first][0] else -0.25
+        curve = f"arc3,rad={bend}" if skipped_levels > 0 else "arc3,rad=0"
+        ax.annotate("", xy=positions[second], xytext=positions[first], zorder=1,
+                    arrowprops=dict(arrowstyle="-", color="gray", linewidth=1.2, connectionstyle=curve))
     for group, (x, y) in positions.items():
-        ax.text(x, y, ",".join(map(str, group)), ha="center", va="center", fontsize=9,
+        ax.text(x, y, ",".join(map(str, group)), ha="center", va="center", fontsize=10, zorder=2,
                 bbox=dict(boxstyle="round", facecolor="#eff6ff", edgecolor="#3b82f6"))
-    ax.set_xlim(-widest / 2 - 1, widest / 2 + 1)
-    ax.set_ylim(-len(members_by_level), 1)
+    ax.set_xlim(-widest / 2 - 0.5, widest / 2 + 0.5)
+    ax.set_ylim(-0.6, n_levels - 0.4)
     ax.set_title(title)
     ax.axis("off")
     plt.show()

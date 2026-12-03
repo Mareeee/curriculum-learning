@@ -1,6 +1,6 @@
 from fractions import Fraction
 
-from tasks.generate import generate_tasks, write_rows
+from tasks.generate import write_rows
 
 TATSUOKA_ITEMS = [
     ("5/3-3/4=", "frac_sub_improper"),
@@ -42,32 +42,19 @@ def solve_expression(expression):
     return parse_number(left) - parse_number(right)
 
 
-def types_seen_in_generator(sample_size, seed=12345):
-    seen = {}
-    for _, type_name in TATSUOKA_ITEMS:
-        if type_name not in seen:
-            tasks = generate_tasks(type_name, sample_size, seed)
-            seen[type_name] = {expression for _, expression, _ in tasks}
-    return seen
-
-
-def build_item_rows(sample_size=0):
-    seen = types_seen_in_generator(sample_size) if sample_size > 0 else {}
+def build_item_rows():
     rows = []
     for number, (expression, type_name) in enumerate(TATSUOKA_ITEMS, start=1):
-        row = {
+        rows.append({
             "item": number,
             "expression": expression,
             "answer": str(solve_expression(expression)),
             "type": type_name,
-        }
-        if sample_size > 0:
-            row["seen_in_generator_sample"] = int(expression in seen[type_name])
-        rows.append(row)
+        })
     return rows
 
 
-def write_tatsuoka_items(path, sample_size=0):
-    rows = build_item_rows(sample_size)
+def write_tatsuoka_items(path):
+    rows = build_item_rows()
     write_rows(rows, path, list(rows[0]))
     return rows

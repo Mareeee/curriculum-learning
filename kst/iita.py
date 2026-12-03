@@ -88,7 +88,10 @@ def build_candidate_relations(table):
     return candidates
 
 
-def estimate_error_rate(relation, table, shares, n_students):
+def estimate_error_rate(relation, table, shares, n_students, version="minimized"):
+    if version != "minimized":
+        ratios = [table[(first, second)] / (shares[second] * n_students) for first, second in relation]
+        return sum(ratios) / len(ratios) if ratios else 0.0
     top = 0.0
     bottom = 0.0
     for (first, second), count in table.items():
@@ -105,7 +108,7 @@ def estimate_error_rate(relation, table, shares, n_students):
     return top / bottom
 
 
-def expected_counterexamples(pair, relation, shares, n_students, error_rate):
+def expected_counterexamples(pair, relation, shares, n_students, error_rate, version="minimized"):
     first, second = pair
     share_first = shares[first]
     share_second = shares[second]
@@ -113,20 +116,23 @@ def expected_counterexamples(pair, relation, shares, n_students, error_rate):
         return error_rate * share_second * n_students
     if (second, first) in relation:
         return (share_second - share_first + error_rate * share_first) * n_students
-    return (1 - share_first) * share_second * n_students
+    expected = (1 - share_first) * share_second * n_students
+    if version == "original":
+        expected = expected * (1 - error_rate)
+    return expected
 
 
-def diff_score(relation, table, shares, n_students):
-    error_rate = estimate_error_rate(relation, table, shares, n_students)
+def diff_score(relation, table, shares, n_students, version="minimized"):
+    error_rate = estimate_error_rate(relation, table, shares, n_students, version)
     total = 0.0
     for pair, observed in table.items():
-        expected = expected_counterexamples(pair, relation, shares, n_students, error_rate)
+        expected = expected_counterexamples(pair, relation, shares, n_students, error_rate, version)
         total += (observed - expected) ** 2
     n_items = len(shares)
     return total / (n_items * (n_items - 1)), error_rate
 
 
-def run_iita(answers):
+def run_iita(answers, version="minimized"):
     n_students = len(answers)
     shares = share_correct(answers)
     table = counterexample_table(answers)
@@ -134,7 +140,7 @@ def run_iita(answers):
     diffs = []
     error_rates = []
     for candidate in candidates:
-        diff, error_rate = diff_score(candidate, table, shares, n_students)
+        diff, error_rate = diff_score(candidate, table, shares, n_students, version)
         diffs.append(diff)
         error_rates.append(error_rate)
     best_index = diffs.index(min(diffs))

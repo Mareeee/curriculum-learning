@@ -6,11 +6,11 @@ from tasks.tatsuoka import tatsuoka_expressions, write_tatsuoka_items
 def main():
     generate_task_file(
         paths.GENERATED_TASKS,
-        count_per_type=1000,
+        count_per_type=20000,
         seed=0,
         excluded_expressions=tatsuoka_expressions(),
     )
-    write_tatsuoka_items(paths.TATSUOKA_ITEMS, sample_size=50000)
+    write_tatsuoka_items(paths.TATSUOKA_ITEMS)
     print(f"Wrote {paths.TATSUOKA_ITEMS}")
 
 

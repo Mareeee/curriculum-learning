@@ -18,13 +18,10 @@ def skills_of_item(q_matrix, item):
 
 def q_prerequisite_pairs(q_matrix):
     n_items = len(q_matrix)
+    all_skills = {item: skills_of_item(q_matrix, item) for item in range(1, n_items + 1)}
     pairs = set()
     for first in range(1, n_items + 1):
         for second in range(1, n_items + 1):
-            if first == second:
-                continue
-            first_skills = skills_of_item(q_matrix, first)
-            second_skills = skills_of_item(q_matrix, second)
-            if first_skills <= second_skills:
+            if first != second and all_skills[first] <= all_skills[second]:
                 pairs.add((first, second))
     return pairs

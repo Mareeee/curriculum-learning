@@ -1,3 +1,4 @@
+from kst.fit import candidate_fit, choose_candidate
 from kst.iita import run_iita
 
 
@@ -7,13 +8,20 @@ def drop_constant_items(matrix):
     return matrix[kept_items], kept_items
 
 
-def run_iita_on_matrix(matrix):
+def iita_pairs(answers, items, max_di):
+    result = run_iita(answers)
+    rows = candidate_fit(result["candidates"], answers, items)
+    chosen = choose_candidate(rows, max_di)
+    return result["candidates"][chosen]
+
+
+def network_pairs(matrix, max_di):
     reduced, kept_items = drop_constant_items(matrix)
     if len(kept_items) < 2:
         raise ValueError("fewer than 2 items have both solved and unsolved networks")
-    result = run_iita(reduced.values.tolist())
-    pairs = {(kept_items[first - 1], kept_items[second - 1]) for first, second in result["relation"]}
-    return pairs, kept_items, result
+    positions = list(range(1, len(kept_items) + 1))
+    pairs = iita_pairs(reduced.values.tolist(), positions, max_di)
+    return {(kept_items[first - 1], kept_items[second - 1]) for first, second in pairs}, kept_items
 
 
 def restrict_pairs(pairs, items):

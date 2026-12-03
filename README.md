@@ -10,8 +10,8 @@ Proveriti da li se KST može koristiti za pravljenje kurikuluma za neuronske mre
 4. Koliko je graf stabilan (prag "rešeno", gustina, seedovi)?
 
 ## Ideja ukratko
-- **Zadaci:** sopstveni generator sa seedom, jedan tekstualni zapis (npr. `73-58=`, `3/4-3/8=`). Celi brojevi i razlomci spojeni u jednu oblast, da graf može da pokaže i veze između oblasti.
-- **Učenici:** mnogo nezavisnih malih transformera na nivou znakova (različit seed, veličina, redosled), svaki uči mešavinu svih tipova i staje jednom u nasumičnom trenutku.
+- **Zadaci:** sopstveni generator sa seedom, jedan tekstualni zapis (npr. `73-58=`, `3/4-3/8=`). Samo oduzimanje razlomaka (od 03.12. celi brojevi nisu deo skupa).
+- **Učenici:** mnogo nezavisnih malih MLP mreža (različit seed i redosled podataka), svaka uči mešavinu svih tipova i staje jednom u nasumičnom trenutku. Transformer eventualno kasnije.
 - **Matrice:** (mreže × tipovi) za IITA i (mreže × pravi ljudski zadaci) za poređenje.
 - **Poređenje sa ljudima:** Tatsuoka oduzimanje razlomaka (536 učenika × 20 zadataka + Q-matrica veština). Ti zadaci se izbacuju iz treninga. Poredi se struktura (ivice preduslova, težina zadataka), ne broj koraka.
 - **Kurikulum:** faze po veštinama (bez preduslova, sledeći sloj, sve). Kontrole sa istim budžetom: KST, ljudski, nasumičan, obrnut, ravnomerna mešavina, bez kurikuluma. Cilj 5 seedova.
@@ -30,7 +30,7 @@ Proveriti da li se KST može koristiti za pravljenje kurikuluma za neuronske mre
 - **Ljudski odgovori (`tatsuoka_odgovori.csv`, `tatsuoka_Q.csv`):** preuzeti iz R paketa GDINA (`realdata_Tatsuoka1990`) preko `main.py`. Odgovori: 536 × 20, samo 0/1, bez rupa (367 različitih obrazaca). Q-matrica: 20 × 8. Kodiranje 1 = tačno proveren po težini stavki (najlakše su stavke sa istim imeniocem, najteže one sa pozajmicom i različitim imeniocima).
 - **Ručni graf preduslova (`prostor znanja.svg`):** 13 čvorova (grupe stavki iz 17 od 20 stavki), 17 ivica. Pravilo: veštine A su pravi podskup veština B. Veštine čvorova sam uporedio sa Q-matricom i poklapaju se za sve stavke na slici. Graf sadrži sve ivice pokrivanja tog pravila, bez tranzitivno suvišnih. Stavke 4, 19 i 20 (jedine sa veštinom 3) nisu na slici.
 
-![Ručni graf preduslova za Tatsuoka stavke](prostor%20znanja.svg)
+![Ručni graf preduslova za Tatsuoka stavke](slike/prostor%20znanja.svg)
 
 ### ```22.11.2026.``` Q-matrica i IITA
 - Razjasnio sam razliku: Q-matrica je tabela koju pišu stručnjaci (koja stavka traži koje veštine), a iz nje se računa graf preduslova. IITA pravi graf samo iz tačnih i netačnih odgovora učenika, bez znanja o veštinama.
@@ -42,7 +42,7 @@ Proveriti da li se KST može koristiti za pravljenje kurikuluma za neuronske mre
 - **Rezultat na 536 učenika:** IITA daje 204 para koji se slažu u jedan lanac od 12 koraka, bez grananja. Sa Q-grafom ima 91 zajednički par (Jaccard 0,43). Svih 10 parova koje ima samo Q-graf imaju "preduslov" koji je rešen ređe od stavke koja od njega zavisi.
 - Kod sam podelio u pakete `kst/` i `tasks/`, a podatke u `data/`.
 
-![IITA graf za ljudske podatke](iita_graph.png)
+![IITA graf za ljudske podatke (najmanji diff)](slike/iita_ljudi_lanac_staro.png)
 
 ### ```25.11.2026.``` provera lanca i čišćenje zadataka
 - **Zašto je graf jedan lanac:** kod je u redu, lanac se ponovi i kad ponovo nasumično izvučem učenike, a redosled stavki prati njihovu težinu. Verovatno je razlog to što su sve stavke iz iste oblasti, pa ko je dobar rešava sve. To je pretpostavka, nisam je testirao.
@@ -57,18 +57,18 @@ Proveriti da li se KST može koristiti za pravljenje kurikuluma za neuronske mre
 - **IITA graf mreža:** samo 8 parova na 12 stavki, graf ima dva nivoa. Poklapanje sa ljudskim IITA grafom je skoro nikakvo (Jaccard 0,04, 3 zajednička para), isto i sa Q-grafom (0,04, 2 zajednička para). Ovaj graf ne tumačim kao rezultat, nego kao dokaz da ceo lanac radi.
 - **Zaključak:** ovo nije dovoljno za konačno rešenje i ne treba da se preda kao rezultat. Za sada je to probni trening koji pokazuje da MLP u ovom obliku nije dobar "učenik" za razlomke, jer pamti umesto da uči. Sledeći put planiram da uložim više vremena: regularizacija (dropout, weight decay), pa transformer, i proveru da li stavke sa odgovorom `0` i `1` kvare matricu.
 
-![Tačnost po tipu zadatka (levo) i broj rešenih Tatsuoka stavki (desno), jedna mreža](mlp_accuracy_per_type.png)
+![Tačnost po tipu zadatka (levo) i broj rešenih Tatsuoka stavki (desno), jedna mreža](slike/mlp_tacnost_staro.png)
 
-![IITA graf mreža (40 mreža, 12 stavki)](iita_graph_networks.png)
+![IITA graf mreža (40 mreža, 12 stavki)](slike/iita_mreze_staro.png)
 
 ### Početni plan i trenutna odluka
 
 | | Početni plan | Sada |
 |---|---|---|
-| Tipova zadataka | oko 14 (7 + 7) | 19 (7 celih + 12 razlomaka) |
+| Tipova zadataka | oko 14 (7 + 7) | 10 (samo oduzimanje razlomaka, od 03.12.) |
 | Zašto | nacrt, nije bio konačan | morali smo da pokrijemo svih 20 Tatsuoka stavki (nepravi razlomci, mešoviti brojevi, različiti imenioci) |
 | Ljudski skupovi | `schoolarithm` + Tatsuoka (+ `fraction17` opciono) | samo Tatsuoka |
-| Celi brojevi | poređenje sa decom (`schoolarithm`) | samo mašina sa mašinom, jer `schoolarithm` ima samo oduzimanje sa pozajmicom |
+| Celi brojevi | poređenje sa decom (`schoolarithm`) | izbačeni, samo razlomci |
 
 ### Zapažanja i otvorena pitanja
 - Prva verzija generatora je mogla da proizvede samo 4 od 20 Tatsuoka stavki (2, 6, 15, 16), pa sam dodao tipove i proširio imenioce.
@@ -76,7 +76,7 @@ Proveriti da li se KST može koristiti za pravljenje kurikuluma za neuronske mre
 - Mali prostor zadataka daje mnogo duplikata (npr. množenje jednocifrenih: 55 od 100). Rešeno 25.11.: duplikati i 20 Tatsuoka stavki su izbačeni.
 - Veština 3 ("skraćivanje pre oduzimanja") je u Q-matrici u stavkama 4, 19 i 20, što se slaže sa tabelom iz arXiv 1303.0426, a ne sa tvrdnjom u radu da je samo u stavci 4. Stavka 11 ima nepravi razlomak, ali nema veštinu 3.
 - Format odgovora odlučen 25.11.: `3/2`, skraćen.
-- MLP pamti trening zadatke (92%) i slabo rešava nove (27,5%). Otvoreno: da li regularizacija pomaže, ili treba preći na transformer.
+- MLP pamti trening zadatke (92%) i slabo rešava nove (27,5%). Rešeno 03.12.: vidi dnevnik.
 
 ## Koraci
 1. Pretraga literature i skupova podataka - urađeno
@@ -118,3 +118,46 @@ Dnevnik ispod pominje stara imena fajlova (`generator.py`, `zadaci.csv`, `tatsuo
 - Ünlü i Sargin, *DAKS*, J. Stat. Softw. 37(2), 2010 (pregledana dokumentacija)
 - Tatsuoka, C., J. R. Stat. Soc. C 51(3), 2002 (original neotvoren, podaci iz R paketa GDINA)
 - Wu, Dyer i Neyshabur, *When Do Curricula Work?*, ICLR 2021 (proveriti pre citiranja)
+
+### ```03.12.2026.``` bolji izbor IITA grafa, novi skup zadataka i bolje mreže
+
+**IITA graf ljudi**
+- Provereno je da graf ne postaje lanac zbog greške u kodu. Sve tri varijante IITA (original, corrected, minimized corrected) biraju skoro lanac. Razlog je izbor kandidata po najmanjem diff-u, koji gleda samo parove stavki, a ne koliko graf opisuje učenike.
+- Dodat je `kst/fit.py`: za svakog učenika se nađe najbliže stanje znanja, a prosek razlike je indeks neslaganja (di). Bira se kandidat sa najmanje stanja čiji je di najviše `MAX_DI = 1,5`.
+- Rezultat: graf ima 20 kutija, 133 para i 10 nivoa, umesto lanca od 12. Indeks neslaganja je 2,40 za lanac, a 1,49 za novi graf (isto kao Q-graf). Sa Q-grafom ima 71 zajednički par od 101.
+- Prag 1,5 je izabran blizu di Q-grafa, pa je to jedini uticaj Q-matrice na IITA graf.
+
+| Najmanji diff (lanac) | Izbor po di |
+|---|---|
+| ![](slike/iita_ljudi_najmanji_diff.png) | ![](slike/iita_ljudi_di.png) |
+
+**Novi skup zadataka i mreže**
+- Skup `data/generated/tasks.csv` ima 200000 zadataka oduzimanja razlomaka, 10 tipova po 20000, brojevi do 99 (polovina zadataka sa brojevima do 12). Proveren je: svi odgovori su tačni, nema duplikata, a 20 Tatsuoka zadataka nije u skupu.
+- Ulaz mreže: izraz se razbije na 6 brojeva (ceo deo, brojilac, imenilac, dva puta), svaki broj su 2 cifre, svaka cifra je one-hot od 10 mesta. To je 120 ulaza. Izlaz je skraćen razlomak od 10 cifara, a tačan je samo ako su sve cifre tačne.
+- Mreže su ranije skoro nikad rešavale zadatke sa brojevima do 99 (oko 1%), a sve Tatsuoka stavke imaju brojeve do 12. Zato se trenira na zadacima čiji su svi brojevi najviše 12 (`MAX_NUMBER = 12`, oko 40000 zadataka), sa 3 skrivena sloja.
+- **Rezultat:** jedna mreža posle 20000 koraka tačno rešava 71,8% trening i 60,1% held-out zadataka i 17 od 20 Tatsuoka stavki. Raniji rezultat (27,5% na neviđenim zadacima, samo 12 stavki sa i rešenim i nerešenim) nije direktno uporediv, jer su skup zadataka i podela drugačiji, ali je mreža sada očigledno bolja i ne pamti. Najslabiji su tipovi `frac_sub_improper` i `mixed_sub_diff_den`.
+
+![Tačnost po tipu zadatka (levo) i broj rešenih Tatsuoka stavki (desno)](slike/mreze_krive_ucenja.png)
+
+**Populacija od 100 mreža (nasumičan korak zaustavljanja 1000 do 20000)**
+- Svih 20 stavki ima i rešenih i nerešenih. Udeo mreža koje stavku rešavaju ide od 13% (stavka 16) do 84% (stavka 11). Najbolje mreže rešavaju 18 od 20, prosek je 11,3.
+- Što je korak veći, mreža rešava više stavki, uz veliko rasipanje (grafik dole).
+
+![Matrica mreže x stavke (levo) i rešene stavke prema koraku zaustavljanja (desno)](slike/mreze_populacija.png)
+
+- IITA graf mreža (isti izbor kandidata po di) ima 135 parova i grana se.
+
+![IITA graf mreža](slike/iita_mreze_di.png)
+
+- **Poređenje sa ljudima:** sa ljudskim IITA grafom se poklapa 46 parova (Jaccard 0,21), a sa Q-grafom 34 (0,17). Pri nasumičnim parovima očekivano je oko 47 i oko 36, pa je poklapanje na nivou slučaja (grub račun, ne pravi test). Težina stavki se takođe ne poklapa: korelacija udela tačnih odgovora mreža i učenika je oko -0,1. Na primer, stavku 16 rešava 13% mreža i 70% učenika.
+
+**Ograničenja**
+- Jedna populacija od 100 mreža, bez ponavljanja sa drugim seedovima.
+- Stavka se meri jednim zadatkom, pa slučajan pogodak izgleda kao znanje.
+- Zadatke sa brojevima većim od 12 mreža trenutno ne vidi.
+
+**Dalje**
+- **Kurikulum:** isti trening, ali zadaci idu redom od lakših do težih tipova, poređen sa kontrolama (nasumičan redosled, obrnut redosled, bez kurikuluma) na istim podacima i broju koraka. Redosled tipova treba izvesti iz grafa (ljudski IITA, IITA mreža, Q-graf).
+- Proveriti da li je 10 tipova dovoljno fino za redosled, jer neke Tatsuoka stavke dele isti tip.
+- Ponoviti populaciju sa drugim seedovima i proveriti da li se graf menja.
+- Za razgovor sa profesorom: da li je skup dovoljan i kako generalizovati na veće brojeve.

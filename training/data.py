@@ -2,68 +2,58 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+import torch
 
-from .encoding import encode_answers, encode_expressions
+from .encoding import encode_answers, encode_expressions, parse_expression
 
 
 @dataclass
-class PilotData:
-    train_x: np.ndarray
-    train_y: np.ndarray
-    train_types: np.ndarray
-    holdout_x: np.ndarray
-    holdout_y: np.ndarray
+class Data:
+    train_x: torch.Tensor
+    train_y: torch.Tensor
+    holdout_x: torch.Tensor
+    holdout_y: torch.Tensor
     holdout_types: np.ndarray
-    tatsuoka_x: np.ndarray
-    tatsuoka_y: np.ndarray
+    holdout_expressions: list
+    holdout_answers: list
+    tatsuoka_x: torch.Tensor
+    tatsuoka_y: torch.Tensor
     tatsuoka_expressions: list
     tatsuoka_answers: list
 
 
-def split_indices_by_type(types, holdout_fraction, seed):
-    rng = np.random.default_rng(seed)
-    train_indices = []
-    holdout_indices = []
-    for task_type in sorted(set(types)):
-        indices = np.where(types == task_type)[0]
-        rng.shuffle(indices)
-        holdout_count = max(1, int(len(indices) * holdout_fraction))
-        holdout_indices.extend(indices[:holdout_count])
-        train_indices.extend(indices[holdout_count:])
-    return np.array(sorted(train_indices)), np.array(sorted(holdout_indices))
+def to_tensor(array, device):
+    return torch.from_numpy(array).to(device)
 
 
-def load_pilot_data(tasks_path, items_path, holdout_fraction=0.1, seed=0):
+def load_data(tasks_path, items_path, device, max_number=None, holdout_fraction=0.1, seed=0):
     tasks = pd.read_csv(tasks_path, dtype=str, keep_default_na=False)
     items = pd.read_csv(items_path, dtype=str, keep_default_na=False)
     items = items.sort_values("item", key=lambda column: column.astype(int))
 
-    types = tasks["type"].to_numpy()
-    train_indices, holdout_indices = split_indices_by_type(types, holdout_fraction, seed)
+    if max_number is not None:
+        biggest = np.array([max(parse_expression(expression)) for expression in tasks["expression"]])
+        tasks = tasks[biggest <= max_number].reset_index(drop=True)
 
     x = encode_expressions(tasks["expression"])
     y = encode_answers(tasks["answer"])
+    types = tasks["type"].to_numpy()
 
-    return PilotData(
-        train_x=x[train_indices],
-        train_y=y[train_indices],
-        train_types=types[train_indices],
-        holdout_x=x[holdout_indices],
-        holdout_y=y[holdout_indices],
-        holdout_types=types[holdout_indices],
-        tatsuoka_x=encode_expressions(items["expression"]),
-        tatsuoka_y=encode_answers(items["answer"]),
+    order = np.random.default_rng(seed).permutation(len(tasks))
+    holdout_count = int(len(tasks) * holdout_fraction)
+    holdout = order[:holdout_count]
+    train = order[holdout_count:]
+
+    return Data(
+        train_x=to_tensor(x[train], device),
+        train_y=to_tensor(y[train], device),
+        holdout_x=to_tensor(x[holdout], device),
+        holdout_y=to_tensor(y[holdout], device),
+        holdout_types=types[holdout],
+        holdout_expressions=list(tasks["expression"].to_numpy()[holdout]),
+        holdout_answers=list(tasks["answer"].to_numpy()[holdout]),
+        tatsuoka_x=to_tensor(encode_expressions(items["expression"]), device),
+        tatsuoka_y=to_tensor(encode_answers(items["answer"]), device),
         tatsuoka_expressions=list(items["expression"]),
         tatsuoka_answers=list(items["answer"]),
     )
-
-
-def sampling_probabilities(types, mode):
-    count = len(types)
-    if mode == "by_task":
-        return np.full(count, 1.0 / count)
-    if mode == "by_type":
-        type_counts = pd.Series(types).value_counts()
-        weights = np.array([1.0 / type_counts[task_type] for task_type in types])
-        return weights / weights.sum()
-    raise ValueError(f"unknown sampling mode: {mode}")
